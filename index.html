@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="UTF-8">
+<title>Me connais-tu ?</title>
+<style>
+body{
+margin:0;
+font-family:Arial,sans-serif;
+color:white;
+text-align:center;
+background:linear-gradient(-45deg,#0f0c29,#302b63,#24243e,#3a0ca3);
+background-size:400% 400%;
+animation:gradient 15s ease infinite;
+}
+@keyframes gradient{
+0%{background-position:0% 50%;}
+50%{background-position:100% 50%;}
+100%{background-position:0% 50%;}
+}
+.container{
+max-width:900px;
+margin:auto;
+margin-top:40px;
+padding:30px;
+background:rgba(0,0,0,0.65);
+border-radius:20px;
+}
+.question-card{
+background:rgba(255,255,255,0.08);
+padding:25px;
+border-radius:15px;
+margin-bottom:20px;
+}
+.answers-grid{
+display:grid;
+grid-template-columns:repeat(2,1fr);
+gap:12px;
+}
+button{
+padding:12px;
+border:none;
+border-radius:10px;
+cursor:pointer;
+font-weight:bold;
+background:#5a189a;
+color:white;
+margin:6px;
+}
+button:hover{
+background:#7b2cbf;
+}
+input, textarea{
+padding:8px;
+margin:6px;
+border-radius:6px;
+border:none;
+width:80%;
+}
+.hidden{display:none;}
+.admin-panel button{
+display:block;
+width:60%;
+margin:15px auto;
+}
+.back-btn{
+background:#444;
+}
+.back-btn:hover{
+background:#666;
+}
+</style>
+</head>
+<body>
+<div class="container">
+<h1>Me connais-tu ?</h1>
+
+<!-- ACCUEIL -->
+<div id="start">
+<input id="name" placeholder="Ton prénom"><br>
+<input id="email" placeholder="Ton email"><br>
+<button onclick="login()">Continuer</button>
+<p id="error" style="color:red;"></p>
+</div>
+
+<!-- ADMIN -->
+<div id="adminInterface" class="hidden admin-panel">
+<h2>Interface Administrateur</h2>
+<button onclick="startQuiz(true)">Faire le quiz</button>
+<button onclick="showRanking()">Voir le classement</button>
+<button onclick="showAllAnswers()">Voir toutes les réponses</button>
+<button class="back-btn" onclick="goHome()">Retour accueil</button>
+</div>
+
+<!-- QUIZ -->
+<div id="quiz" class="hidden">
+<div class="question-card">
+<h2 id="question"></h2>
+<div id="answers" class="answers-grid"></div>
+<p>Vies : <span id="lives">3</span> | Aides : <span id="helps">2</span></p>
+</div>
+<button onclick="help5050()">50/50 (-3 pts)</button>
+<button onclick="helpHint()">Indice (-2 pts)</button>
+</div>
+
+<!-- QUESTIONS OUVERTES -->
+<div id="openSection" class="hidden">
+<h2>Questions facultatives</h2>
+<p>Que penses-tu de moi ?</p>
+<textarea id="open1"></textarea>
+<p>Quel souvenir as-tu avec moi ?</p>
+<textarea id="open2"></textarea>
+<p>Un message à me laisser ?</p>
+<textarea id="open3"></textarea>
+<br>
+<button onclick="finishQuiz()">Terminer</button>
+</div>
+
+<!-- RESULTAT -->
+<div id="result" class="hidden">
+<h2>Résultat</h2>
+<p id="finalScore"></p>
+<button onclick="showRanking()">Voir le classement</button>
+<button class="back-btn" onclick="goHome()">Retour accueil</button>
+</div>
+
+<!-- CLASSEMENT -->
+<div id="ranking" class="hidden">
+<h2>Classement</h2>
+<div id="rankingList"></div>
+<button class="back-btn" onclick="goHome()">Retour accueil</button>
+</div>
+
+<!-- REPONSES ADMIN -->
+<div id="adminAnswers" class="hidden">
+<h2>Toutes les réponses ouvertes</h2>
+<div id="answersList"></div>
+<button class="back-btn" onclick="goHome()">Retour accueil</button>
+</div>
+
+</div>
+
+<script>
+const ADMIN_PASSWORD="131088";
+let isAdmin=false,index=0,score=0,lives=3,helps=2,startTime=false,adminMode=false;
+
+const questions=[
+{q:"Quel est mon jeu vidéo préféré ?",a:["FIFA","Fortnite","Rocket League","Call of Duty","Minecraft","Valorant"],c:2,h:"Voitures et ballon"},
+{q:"Quel est mon plat préféré ?",a:["Burger","Sushi","Pizza","Tacos","Lasagnes","Kebab"],c:1,h:"Cuisine japonaise"},
+{q:"Quelle est ma série préférée ?",a:["Demon Slayer","Les Carnets de l’Apothicaire","Attack on Titan","Jujutsu Kaisen","One Piece","Death Note"],c:1,h:"Apothicaire"},
+{q:"Quel est mon film préféré ?",a:["Naruto The Last","Naruto Blood Prison","One Piece Red","Avengers","Titanic","Inception"],c:1,h:"Naruto et prison"},
+{q:"Quelle est ma couleur préférée ?",a:["Blanc","Noir","Rouge","Bleu","Vert","Violet"],c:1,h:"Couleur sombre"},
+{q:"Quel sport je préfère ?",a:["Football","Basketball","Badminton","Natation","Tennis","Handball"],c:2,h:"Sport de raquette"},
+{q:"Quel animal est mon préféré ?",a:["Chien","Chat","Loup","Tigre","Lion","Lapin"],c:1,h:"Félin domestique"},
+{q:"Quel pays me fait rêver ?",a:["Japon","Italie","USA","Espagne","Canada","Corée"],c:1,h:"Pays de la pizza"},
+{q:"Quel est mon âge ?",a:["13 ans","14 ans","15 ans","16 ans","17 ans","18 ans"],c:1,h:"Collège"},
+{q:"Quel est mon surnom habituel ?",a:["Dydy","Dylan","Dyl","Dydou","Dydoune","D13"],c:0,h:"Commence par Dy"}
+];
+
+// ELEMENTS
+const startDiv=document.getElementById("start");
+const adminDiv=document.getElementById("adminInterface");
+const quizDiv=document.getElementById("quiz");
+const openDiv=document.getElementById("openSection");
+const resultDiv=document.getElementById("result");
+const rankingDiv=document.getElementById("ranking");
+const adminAnsDiv=document.getElementById("adminAnswers");
+
+const questionEl=document.getElementById("question");
+const answersEl=document.getElementById("answers");
+const livesEl=document.getElementById("lives");
+const helpsEl=document.getElementById("helps");
+const finalScore=document.getElementById("finalScore");
+const rankingList=document.getElementById("rankingList");
+const answersList=document.getElementById("answersList");
+const nameInputEl=document.getElementById("name");
+const emailInputEl=document.getElementById("email");
+const open1=document.getElementById("open1");
+const open2=document.getElementById("open2");
+const open3=document.getElementById("open3");
+
+// LOGIN
+function login(){
+const name=nameInputEl.value.trim();
+const email=emailInputEl.value.trim();
+const error=document.getElementById("error");
+if(!name||!email){error.textContent="Veuillez remplir tous les champs.";return;}
+if(email===ADMIN_PASSWORD){isAdmin=true;startDiv.classList.add("hidden");adminDiv.classList.remove("hidden");return;}
+let players=getPlayers();
+if(players.find(p=>p.name===name||p.email===email)){error.textContent="Participation déjà enregistrée.";return;}
+if(!email.toLowerCase().includes(name.toLowerCase())){error.textContent="L'email doit contenir le prénom.";return;}
+startQuiz(false);
+}
+
+// QUIZ
+function startQuiz(admin=false){
+adminMode=admin;
+index=0;score=0;lives=3;helps=2;
+startDiv.classList.add("hidden");
+adminDiv.classList.add("hidden");
+quizDiv.classList.remove("hidden");
+startTime=Date.now();
+showQuestion();
+}
+
+function showQuestion(){
+if(index>=questions.length||lives<=0){quizDiv.classList.add("hidden");openDiv.classList.remove("hidden");return;}
+const q=questions[index];
+questionEl.textContent=q.q;
+answersEl.innerHTML="";
+q.a.forEach((ans,i)=>{
+const btn=document.createElement("button");
+btn.textContent=ans;
+btn.onclick=()=>checkAnswer(i);
+answersEl.appendChild(btn);
+});
+updateStats();
+}
+
+function checkAnswer(i){
+if(i===questions[index].c){score+=4;}else{score-=1;lives--;}
+index++;
+showQuestion();
+}
+
+function help5050(){if(helps<=0)return;helps--;score-=3;const correct=questions[index].c;let removed=0;[...answersEl.children].forEach((btn,i)=>{if(i!==correct&&removed<3){btn.style.display="none";removed++;}});updateStats();}
+function helpHint(){if(helps<=0)return;helps--;score-=2;alert("Indice : "+questions[index].h);updateStats();}
+
+function finishQuiz(){
+const time=Math.floor((Date.now()-startTime)/1000);
+if(!adminMode){
+let players=getPlayers();
+players.push({name:nameInputEl.value.trim(),email:emailInputEl.value.trim(),score,time,open1:open1.value,open2:open2.value,open3:open3.value});
+localStorage.setItem("players",JSON.stringify(players));
+}
+openDiv.classList.add("hidden");
+resultDiv.classList.remove("hidden");
+finalScore.textContent="Score final : "+score+" pts | Temps : "+time+" secondes";
+}
+
+function showRanking(){
+hideAll();
+rankingDiv.classList.remove("hidden");
+let players=getPlayers();
+players.sort((a,b)=>b.score-a.score||a.time-b.time);
+let html="<ol>";
+players.forEach(p=>{html+="<li>"+p.name+" - "+p.score+" pts - "+p.time+" s</li>";});
+html+="</ol>";
+rankingList.innerHTML=html;
+}
+
+function showAllAnswers(){
+hideAll();
+adminAnsDiv.classList.remove("hidden");
+let players=getPlayers();
+let html="";
+players.forEach(p=>{html+="<p><strong>"+p.name+"</strong><br>Réponse 1: "+p.open1+"<br>Réponse 2: "+p.open2+"<br>Réponse 3: "+p.open3+"<br><br></p>";});
+answersList.innerHTML=html;
+}
+
+function hideAll(){startDiv.classList.add("hidden");adminDiv.classList.add("hidden");quizDiv.classList.add("hidden");openDiv.classList.add("hidden");resultDiv.classList.add("hidden");rankingDiv.classList.add("hidden");adminAnsDiv.classList.add("hidden");}
+function goHome(){location.reload();}
+function getPlayers(){return JSON.parse(localStorage.getItem("players")||"[]");}
+function updateStats(){livesEl.textContent=lives;helpsEl.textContent=helps;}
+</script>
+</body>
+</html>
